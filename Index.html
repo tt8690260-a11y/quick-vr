@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>QUICK Spatial Vision OS</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,'Segoe UI',sans-serif;-webkit-tap-highlight-color:transparent;user-select:none;}
+  html,body{
+    width:100%;height:100%;overflow:hidden;
+    background:#0a0f1c !important;
+    color:#f4f8ff;
+  }
+
+  /* Background Camera / Fallback */
+  #cameraBg{
+    position:fixed;inset:0;width:100vw;height:100vh;
+    object-fit:cover;z-index:0;background:#0b101d;
+    filter:brightness(0.85);
+  }
+  #fallbackRoom{
+    position:fixed;inset:0;z-index:0;
+    background:linear-gradient(180deg,#3a332c 0%,#25201b 55%,#161310 100%);
+    background-size:cover;background-position:center;
+  }
+  .vignette{
+    position:fixed;inset:0;z-index:1;pointer-events:none;
+    background:radial-gradient(circle,transparent 50%,rgba(4,8,18,0.65) 100%);
+  }
+
+  /* Top Status & Quick Bar */
+  .sys-bar{
+    position:fixed;top:10px;left:14px;right:14px;z-index:70;
+    display:flex;justify-content:space-between;align-items:center;
+    font-size:11px;font-weight:600;pointer-events:none;
+    text-shadow:0 1px 4px #000;
+  }
+  .sys-right{display:flex;gap:6px;}
+  .badge{padding:2px 8px;border-radius:14px;background:rgba(18,26,44,0.75);border:1px solid rgba(120,200,255,0.45);}
+
+  .quick-bar{
+    position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:65;
+    display:flex;align-items:center;gap:6px;
+    padding:6px 16px;border-radius:26px;
+    background:#162238;
+    border:1.5px solid rgba(100,195,255,0.85);
+    box-shadow:0 0 14px rgba(65,175,255,0.55);
+    cursor:pointer;
+  }
+  .quick-logo{font-size:15px;font-weight:800;color:#5cc8ff;display:flex;gap:5px;align-items:center;}
+  .quick-logo span{font-size:12.5px;color:#fff;}
+
+  /* Main Spatial Layout (No overlap) */
+  .spatial-root{
+    position:fixed;inset:0;z-index:20;
+    display:flex;align-items:center;justify-content:center;
+    padding:56px 8px 78px 8px;gap:8px;
+  }
+
+  /* Left Nav */
+  .left-nav{
+    flex:0 0 44px;
+    display:flex;flex-direction:column;gap:10px;
+    padding:10px 4px;border-radius:28px;
+    background:rgba(20,30,52,0.86);
+    border:1.5px solid rgba(110,200,255,0.65);
+    box-shadow:0 0 16px rgba(55,165,255,0.4);
+  }
+  .nav-btn{
+    width:34px;height:34px;border-radius:50%;margin:0 auto;
+    display:flex;align-items:center;justify-content:center;
+    font-size:15px;cursor:pointer;
+    background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);
+  }
+  .nav-btn.active{
+    background:#1d8cf8;
+    box-shadow:0 0 12px #45b6ff;
+  }
+
+  /* Center Glass Panel */
+  .home-panel{
+    flex:1 1 auto;max-width:430px;
+    padding:14px 12px 16px;border-radius:28px;
+    background:rgba(22,32,54,0.88);
+    border:2px solid rgba(120,205,255,0.85);
+    box-shadow:0 0 24px rgba(65,175,255,0.45),0 18px 45px rgba(0,0,0,0.7);
+  }
+  .app-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 6px;justify-items:center;}
+  .app-item{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;}
+  .app-item:active{transform:scale(1.1);}
+  .app-icon{
+    width:50px;height:50px;border-radius:15px;
+    display:flex;align-items:center;justify-content:center;
+    font-size:23px;
+    border:1.5px solid rgba(255,255,255,0.65);
+    box-shadow:0 6px 14px rgba(0,0,0,0.55),inset 0 2px 3px rgba(255,255,255,0.7);
+  }
+  .app-label{font-size:9px;font-weight:600;text-shadow:0 1px 3px #000;white-space:nowrap;}
+
+  .ic-music{background:#e11d48;}
+  .ic-browser{background:#0284c7;}
+  .ic-gallery{background:#f8fafc;color:#e11d48;}
+  .ic-settings{background:#374151;}
+  .ic-maps{background:#059669;}
+  .ic-play{background:#f8fafc;color:#0284c7;}
+  .ic-notes{background:#f59e0b;color:#451a03;}
+  .ic-apps{background:#2563eb;}
+  .ic-mail{background:#0369a1;}
+  .ic-messages{background:#16a34a;}
+  .ic-files{background:#3b82f6;}
+  .ic-more{background:#64748b;}
+
+  /* Bottom Dots */
+  .bottom-dock{
+    position:fixed;bottom:10px;left:50%;transform:translateX(-50%);
+    z-index:60;display:flex;flex-direction:column;align-items:center;gap:5px;
+    padding:7px 20px 9px;border-radius:28px;
+    background:rgba(20,30,52,0.88);
+    border:1.5px solid rgba(110,200,255,0.65);
+  }
+  .dots-row{display:flex;gap:9px;}
+  .page-dot{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,0.35);cursor:pointer;}
+  .page-dot.active{width:10px;height:10px;background:#45c2ff;box-shadow:0 0 8px #45c2ff;}
+  .dock-pill{width:54px;height:4px;border-radius:8px;background:#e2f2ff;}
+
+  /* Toast & Error Box */
+  #toast{
+    position:fixed;bottom:86px;left:50%;transform:translateX(-50%);
+    z-index:300;padding:8px 16px;border-radius:20px;
+    background:rgba(10,20,38,0.95);border:1px solid rgba(120,205,255,0.7);
+    font-size:11.5px;color:#dff4ff;opacity:0;pointer-events:none;transition:opacity 0.2s;
+    text-align:center;max-width:88vw;
+  }
+  #toast.show{opacity:1;}
+
+  #errBox{
+    position:fixed;top:54px;left:50%;transform:translateX(-50%);
+    background:#991b1b;color:#fff;padding:8px 14px;border-radius:12px;
+    font-size:11px;z-index:9999;display:none;max-width:92vw;text-align:center;
+  }
+
+  /* Startup Modal */
+  .modal{
+    position:fixed;inset:0;z-index:2000;
+    background:#080d18;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:14px;text-align:center;padding:20px;
+  }
+  .modal h1{font-size:20px;letter-spacing:2px;font-weight:800;color:#5cc8ff;}
+  .modal p{font-size:12px;opacity:0.85;max-width:310px;line-height:1.6;}
+  .modal-btn{
+    padding:11px 22px;border-radius:26px;border:1.5px solid rgba(140,215,255,0.8);
+    background:#0ea5e9;color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;
+  }
+  .modal-btn.alt{background:#334155;}
+  .modal.hidden{display:none;}
+</style>
+</head>
+<body>
+
+<div id="errBox"></div>
+<video id="cameraBg" autoplay muted playsinline></video>
+<div id="fallbackRoom"></div>
+<div class="vignette"></div>
+
+<div class="sys-bar">
+  <span id="sysClock">5:32</span>
+  <div class="sys-right">
+    <span class="badge" id="camLabel">ROOM</span>
+    <span class="badge">🔋 64%</span>
+  </div>
+</div>
+
+<div class="quick-bar" onclick="document.getElementById('roomPicker').click()">
+  <div class="quick-logo">∞ <span>Quick</span></div>
+  <span>⌄</span>
+</div>
+
+<input type="file" id="roomPicker" accept="image/*" capture="environment" style="display:none">
+
+<div class="spatial-root">
+  <div class="left-nav">
+    <div class="nav-btn active" onclick="navAction(this,'home')">🏠</div>
+    <div class="nav-btn" onclick="navAction(this,'library')">▦</div>
+    <div class="nav-btn" onclick="navAction(this,'profile')">👤</div>
+    <div class="nav-btn" onclick="navAction(this,'premium')">👑</div>
+  </div>
+  <div class="home-panel">
+    <div class="app-grid" id="appGrid"></div>
+  </div>
+</div>
+
+<div class="bottom-dock">
+  <div class="dots-row">
+    <div class="page-dot active" onclick="switchPage(0)"></div>
+    <div class="page-dot" onclick="switchPage(1)"></div>
+    <div class="page-dot" onclick="switchPage(2)"></div>
+    <div class="page-dot" onclick="switchPage(3)"></div>
+    <div class="page-dot" onclick="switchPage(4)"></div>
+  </div>
+  <div class="dock-pill"></div>
+</div>
+
+<div id="toast"></div>
+
+<div class="modal" id="startModal">
+  <h1>QUICK SPATIAL VISION</h1>
+  <p>Allow camera to see your real room, or pick a room photo. Tap any app icon to open the real mobile app.</p>
+  <button class="modal-btn" onclick="startWithCamera()">Allow Camera & Enter</button>
+  <button class="modal-btn alt" onclick="startWithFallback()">Use Photo / Fallback Room</button>
+</div>
+
+<script>
+window.onerror = function(msg){
+  var e = document.getElementById('errBox');
+  if(e){ e.style.display='block'; e.textContent='Error: ' + msg; }
+};
+
+var APPS = [
+  { name:'Music', icon:'🎵', cls:'ic-music', intent:'intent://#Intent;action=android.intent.action.MUSIC_PLAYER;S.browser_fallback_url=https%3A%2F%2Fmusic.youtube.com;end' },
+  { name:'Browser', icon:'🧭', cls:'ic-browser', intent:'intent://www.google.com#Intent;scheme=https;action=android.intent.action.VIEW;S.browser_fallback_url=https%3A%2F%2Fwww.google.com;end' },
+  { name:'Gallery', icon:'❁', cls:'ic-gallery', intent:'intent://#Intent;action=android.intent.action.VIEW;type=image/*;S.browser_fallback_url=https%3A%2F%2Fphotos.google.com;end' },
+  { name:'Settings', icon:'⚙️', cls:'ic-settings', intent:'intent://#Intent;action=android.settings.SETTINGS;end' },
+  { name:'Maps', icon:'📍', cls:'ic-maps', intent:'geo:23.8103,90.4125?q=Dhaka' },
+  { name:'Play Store', icon:'▶', cls:'ic-play', intent:'market://search?q=apps' },
+  { name:'Notes', icon:'📝', cls:'ic-notes', intent:'intent://#Intent;package=com.google.android.keep;S.browser_fallback_url=https%3A%2F%2Fkeep.google.com;end' },
+  { name:'Apps', icon:'🅰️', cls:'ic-apps', intent:'intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end' },
+  { name:'Mail', icon:'✉️', cls:'ic-mail', intent:'mailto:' },
+  { name:'Messages', icon:'💬', cls:'ic-messages', intent:'sms:' },
+  { name:'Files', icon:'📁', cls:'ic-files', intent:'intent://#Intent;action=android.intent.action.GET_CONTENT;type=*/*;end' },
+  { name:'More', icon:'⊞', cls:'ic-more', intent:'intent://#Intent;action=android.media.action.IMAGE_CAPTURE;end' }
+];
+
+var appGrid = document.getElementById('appGrid');
+for (var i=0; i<APPS.length; i++){
+  (function(app){
+    var item = document.createElement('div');
+    item.className = 'app-item';
+    item.innerHTML = '<div class="app-icon '+app.cls+'">'+app.icon+'</div><div class="app-label">'+app.name+'</div>';
+    item.onclick = function(){ launchApp(app); };
+    appGrid.appendChild(item);
+  })(APPS[i]);
+}
+
+function launchApp(app){
+  if(navigator.vibrate) navigator.vibrate(18);
+  showToast('Opening ' + app.name + '...');
+  var a = document.createElement('a');
+  a.href = app.intent;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function(){ a.remove(); }, 500);
+}
+
+var toastTimer;
+function showToast(msg){
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 2200);
+}
+
+function updateClock(){
+  var d = new Date();
+  document.getElementById('sysClock').textContent =
+    ('0'+d.getHours()).slice(-2) + ':' + ('0'+d.getMinutes()).slice(-2);
+}
+setInterval(updateClock, 1000); updateClock();
+
+var camVideo = document.getElementById('cameraBg');
+var fbRoom = document.getElementById('fallbackRoom');
+
+function startWithCamera(){
+  document.getElementById('startModal').classList.add('hidden');
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    showFallback(); return;
+  }
+  navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ ideal:'environment' } }, audio:false })
+    .then(function(stream){
+      camVideo.srcObject = stream;
+      camVideo.style.display = 'block';
+      fbRoom.style.display = 'none';
+      camVideo.play().catch(function(){});
+      document.getElementById('camLabel').textContent = 'LIVE';
+    })
+    .catch(function(){ showFallback(); });
+}
+
+function startWithFallback(){
+  document.getElementById('startModal').classList.add('hidden');
+  showFallback();
+}
+
+function showFallback(){
+  camVideo.style.display='none';
+  fbRoom.style.display='block';
+  document.getElementById('camLabel').textContent='ROOM';
+}
+
+document.getElementById('roomPicker').addEventListener('change', function(e){
+  var f = e.target.files && e.target.files[0];
+  if(!f) return;
+  var r = new FileReader();
+  r.onload = function(ev){
+    fbRoom.style.backgroundImage = "url('" + ev.target.result + "')";
+    fbRoom.style.display='block';
+    camVideo.style.display='none';
+    document.getElementById('camLabel').textContent='PHOTO';
+  };
+  r.readAsDataURL(f);
+});
+
+function navAction(el, mode){
+  var btns = document.querySelectorAll('.nav-btn');
+  for(var i=0;i<btns.length;i++) btns[i].classList.remove('active');
+  el.classList.add('active');
+  if(mode==='home') showToast('Spatial Home');
+  else if(mode==='library') launchApp({name:'All Apps', intent:'intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end'});
+  else if(mode==='profile') launchApp({name:'Contacts', intent:'intent://#Intent;action=android.intent.action.VIEW;type=vnd.android.cursor.dir/contact;end'});
+  else if(mode==='premium') launchApp({name:'Play Store', intent:'market://'});
+}
+
+function switchPage(idx){
+  var dots = document.querySelectorAll('.page-dot');
+  for(var i=0;i<dots.length;i++) dots[i].classList.toggle('active', i===idx);
+  if(idx===1) launchApp({name:'Gallery', intent:'intent://#Intent;action=android.intent.action.VIEW;type=image/*;end'});
+  if(idx===2) launchApp({name:'Browser', intent:'intent://www.google.com#Intent;scheme=https;action=android.intent.action.VIEW;end'});
+  if(idx===3) launchApp({name:'Music', intent:'intent://#Intent;action=android.intent.action.MUSIC_PLAYER;end'});
+  if(idx===4) launchApp({name:'Settings', intent:'intent://#Intent;action=android.settings.SETTINGS;end'});
+}
+</script>
+</body>
+  </html>
